@@ -8,20 +8,23 @@
 body, html {
   width: 100%;
   height: 100%;
-  background-color: #060a0d; /* 深邃的夜空黑 */
+  background-color: #060a0d; 
   overflow: hidden; 
   display: flex;
   justify-content: center;
   align-items: center;
   font-family: 'Nunito', sans-serif;
   color: #ffffff;
+  touch-action: none; /* 防止移动端滑动 */
 }
 
 canvas {
   display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
 }
 
-/* 居中悬浮文字 */
 #center-text {
   position: absolute;
   top: 50%;
@@ -32,6 +35,7 @@ canvas {
   z-index: 5;
   opacity: 0.6;
   transition: opacity 1s ease;
+  width: 100%;
 }
 
 #center-text h2 {
@@ -49,11 +53,10 @@ canvas {
   color: #88a396;
 }
 
-/* 左上角标题 */
 #title {
   position: absolute;
-  top: 30px;
-  left: 40px;
+  top: calc(30px + env(safe-area-inset-top));
+  left: calc(40px + env(safe-area-inset-left));
   font-size: 1.4rem;
   letter-spacing: 2px;
   color: rgba(255, 255, 255, 0.8);
@@ -61,11 +64,10 @@ canvas {
   pointer-events: none;
 }
 
-/* 左下角毛玻璃提示卡片 */
 #instructions {
   position: absolute;
-  bottom: 40px;
-  left: 40px;
+  bottom: calc(40px + env(safe-area-inset-bottom));
+  left: calc(40px + env(safe-area-inset-left));
   z-index: 10;
   pointer-events: none;
 }
@@ -73,6 +75,7 @@ canvas {
 .glass-card {
   background: rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.15);
   padding: 20px 30px;
   border-radius: 16px;
@@ -81,13 +84,13 @@ canvas {
   color: rgba(255, 255, 255, 0.85);
   letter-spacing: 1px;
   box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+  white-space: nowrap;
 }
 
-/* 右下角调色盘 */
 #color-picker {
   position: absolute;
-  bottom: 40px;
-  right: 40px;
+  bottom: calc(40px + env(safe-area-inset-bottom));
+  right: calc(40px + env(safe-area-inset-right));
   display: flex;
   gap: 25px;
   z-index: 10;
@@ -113,7 +116,6 @@ canvas {
   box-shadow: 0 0 25px currentColor;
 }
 
-/* 开场遮罩层 */
 #overlay {
   position: absolute;
   top: 0;
@@ -122,6 +124,7 @@ canvas {
   height: 100%;
   background: rgba(6, 10, 13, 0.85);
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -129,6 +132,8 @@ canvas {
   z-index: 20;
   cursor: pointer;
   transition: opacity 0.8s ease;
+  padding: 20px;
+  text-align: center;
 }
 
 #overlay h1 {
@@ -148,4 +153,49 @@ canvas {
 .hidden {
   opacity: 0;
   pointer-events: none;
+}
+
+/* ==========================================
+   移动端手机竖屏专门优化 (宽度小于 768px)
+   ========================================== */
+@media (max-width: 768px) {
+  #title {
+    top: calc(20px + env(safe-area-inset-top));
+    left: calc(20px + env(safe-area-inset-left));
+    font-size: 1.1rem;
+  }
+
+  #center-text h2 { font-size: 1.6rem; }
+  #center-text p { font-size: 0.9rem; }
+
+  /* 将提示卡片移到左上角标题下方，避免与底部按钮重叠 */
+  #instructions {
+    bottom: auto;
+    top: calc(60px + env(safe-area-inset-top));
+    left: calc(20px + env(safe-area-inset-left));
+  }
+
+  .glass-card {
+    padding: 10px 14px;
+    font-size: 0.75rem;
+    line-height: 1.6;
+    border-radius: 10px;
+  }
+
+  /* 将调色盘移到屏幕底部正中间，更美观易按 */
+  #color-picker {
+    bottom: calc(30px + env(safe-area-inset-bottom));
+    right: 50%;
+    transform: translateX(50%);
+    gap: 20px;
+  }
+
+  .color-btn {
+    width: 45px;
+    height: 45px;
+    border-width: 2px;
+  }
+
+  #overlay h1 { font-size: 1.8rem; }
+  #overlay p { font-size: 0.9rem; }
 }

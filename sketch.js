@@ -1,5 +1,5 @@
 /* ==========================================
-   Minty Heart - 无高光纯净版 (最终版)
+   Minty Heart - 响应式适配版
    ========================================== */
 
 let handPose;
@@ -7,7 +7,6 @@ let video;
 let hands = [];
 let isModelReady = false;
 
-// --- 颜色配置 ---
 let themeColors = {
   mint: { main: [120, 255, 190], dark: [30, 160, 100], glow: [100, 255, 180], text: '#b3ffd9' },
   pink: { main: [255, 153, 204], dark: [200, 80, 130], glow: [255, 121, 198], text: '#ffb8d9' },
@@ -17,7 +16,6 @@ let currentTheme = 'mint';
 let targetMainColor, targetDarkColor, targetGlowColor;
 let currentMainColor, currentDarkColor, currentGlowColor;
 
-// --- 物理参数 ---
 let baseScale = 16; 
 let cx, cy;             
 let n = 200;            
@@ -32,20 +30,17 @@ let targetArea = 0;
 const SPRING = 0.12;     
 const DAMPING = 0.82;   
 
-// --- 捏合检测 ---
-const PINCH_THRESHOLD = 40;   
-const INFLUENCE_RADIUS = 150; 
+let PINCH_THRESHOLD = 40;   
+let INFLUENCE_RADIUS = 150; 
 let isPinching = false;
 let pinchX = 0, pinchY = 0;
 
-// --- 小爱心与背景 ---
 let lastPinching = false; 
 let dragStartX = 0, dragStartY = 0;
 let smallHearts = []; 
 let bgHearts = [];
 let stars = [];
 
-// --- 音频系统 ---
 let audioReady = false;
 let heartOsc, popOsc; 
 let lastBeatTime = 0;    
@@ -55,7 +50,6 @@ function preload() {
   handPose = ml5.handPose({ flipped: true });
 }
 
-// 保留你接受的经典心形公式
 function getHeartPoints(scale) {
   let pts = [];
   for (let i = 0; i < n; i++) {
@@ -64,7 +58,6 @@ function getHeartPoints(scale) {
     let hy = -(13 * cos(t) - 5 * cos(2*t) - 2 * cos(3*t) - cos(4*t)) * 0.9; 
     pts.push({ x: hx * scale, y: hy * scale });
   }
-  
   for (let k = 0; k < 6; k++) {
     let temp = [];
     for (let i = 0; i < n; i++) {
@@ -80,17 +73,11 @@ function getHeartPoints(scale) {
   return pts;
 }
 
-async function setup() {
-  createCanvas(960, 640);
-  cx = width / 2;
-  cy = height / 2;
-
-  updateThemeColors('mint');
-
+function updateHeartPoints() {
   let mainPts = getHeartPoints(baseScale);
   for (let i = 0; i < n; i++) {
     baseX[i] = mainPts[i].x; baseY[i] = mainPts[i].y;
-    offX[i] = 0; offY[i] = 0; vX[i] = 0; vY[i] = 0;
+    if (offX[i] === undefined) { offX[i] = 0; offY[i] = 0; vX[i] = 0; vY[i] = 0; }
   }
   targetArea = calculateArea();
 
@@ -99,6 +86,32 @@ async function setup() {
 
   let smPts = getHeartPoints(0.8); 
   for (let i = 0; i < n; i++) { smX[i] = smPts[i].x; smY[i] = smPts[i].y; }
+}
+
+// 核心修改：根据横竖屏动态计算心形大小
+function updateSizes() {
+  let minDim = min(width, height);
+  
+  if (height > width) {
+    // 【竖屏】缩小比例，保证左右不被切掉
+    baseScale = width / 46; 
+  } else {
+    // 【横屏】保持较宽视野
+    baseScale = height / 28;
+  }
+  
+  PINCH_THRESHOLD = minDim * 0.1; 
+  INFLUENCE_RADIUS = minDim * 0.3;
+}
+
+function setup() {
+  createCanvas(windowWidth, windowHeight);
+  cx = width / 2;
+  cy = height / 2;
+
+  updateSizes();
+  updateHeartPoints();
+  updateThemeColors('mint');
 
   for (let i = 0; i < 100; i++) stars.push({x: random(width), y: random(height), size: random(1, 2.5), alpha: random(50, 200), speed: random(0.1, 0.5)});
   for (let i = 0; i < 15; i++) bgHearts.push({x: random(width), y: random(height), scale: random(3.0, 6.0), angle: random(TWO_PI), rotSpeed: random(-0.005, 0.005), vx: random(-0.3, 0.3), vy: random(-0.3, 0.3)});
@@ -112,20 +125,50 @@ async function setup() {
     });
   });
 
+  initCamera();
+}
+
+async function initCamera() {
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 960, height: 640 }, audio: false });
+    const constraints = {
+      video: { 
+        facingMode: 'user',
+        width: { ideal: window.innerWidth },
+        height: { ideal: window.innerHeight }
+      },
+      audio: false 
+    };
+    
+    const stream = await navigator.mediaDevices.getUserMedia(constraints);
     video = createVideo();
     video.elt.srcObject = stream;
     video.elt.play();
-    video.size(width, height);
+    video.size(width, height); 
     video.hide();
+    
     await new Promise((resolve) => {
       if (video.elt.readyState >= 2) resolve();
       else video.elt.onloadeddata = () => resolve(); 
     });
+    
     handPose.detectStart(video, gotHands);
     isModelReady = true;
-  } catch (err) { console.error("Init Failed:", err); }
+  } catch (err) { 
+    console.error("Init Failed:", err); 
+  }
+}
+
+function windowResized() {
+  resizeCanvas(windowWidth, windowHeight);
+  cx = width / 2;
+  cy = height / 2;
+  
+  updateSizes();
+  updateHeartPoints();
+
+  if (video && video.elt && isModelReady) {
+    video.size(width, height); 
+  }
 }
 
 function updateThemeColors(themeName) {
@@ -156,7 +199,6 @@ function draw() {
 
   if (!isModelReady) return;
 
-  // --- 手势检测 ---
   isPinching = false;
   if (hands.length > 0) {
     let kp = hands[0].keypoints;
@@ -170,13 +212,15 @@ function draw() {
     }
   }
 
-  if (isPinching && !lastPinching) { dragStartX = pinchX; dragStartY = pinchY; } 
-  else if (!isPinching && lastPinching) {
-    if (dist(dragStartX, dragStartY, pinchX, pinchY) > 60) { createSmallHeart(pinchX, pinchY); playPopSound(); }
+  if (isPinching && !lastPinching) { 
+    dragStartX = pinchX; dragStartY = pinchY; 
+  } else if (!isPinching && lastPinching) {
+    if (dist(dragStartX, dragStartY, pinchX, pinchY) > baseScale * 4) { 
+      createSmallHeart(pinchX, pinchY); playPopSound(); 
+    }
   }
   lastPinching = isPinching; 
 
-  // --- 物理更新 ---
   let currentArea = calculateArea();
   let areaDiff = targetArea - currentArea; 
 
@@ -207,9 +251,6 @@ function draw() {
     offX[i] += vX[i]; offY[i] += vY[i];
   }
 
-  // ==========================================
-  // 绘制（已删除所有高光点）
-  // ==========================================
   let heartBeatScale = isPinching ? 1.0 : 1.0 + sin(frameCount * 0.05) * 0.03;
 
   push();
@@ -218,7 +259,7 @@ function draw() {
 
   // 1. 外发光与主色
   push();
-  drawingContext.shadowBlur = 50;
+  drawingContext.shadowBlur = 50 * (width / 960); 
   drawingContext.shadowColor = color(currentGlowColor.levels[0], currentGlowColor.levels[1], currentGlowColor.levels[2], 255); 
   fill(currentMainColor.levels[0], currentMainColor.levels[1], currentMainColor.levels[2], 255);
   noStroke();
@@ -227,7 +268,8 @@ function draw() {
 
   // 2. 立体渐变
   push();
-  let grad = drawingContext.createRadialGradient(-20, -20, 10, 0, 0, baseScale * 20);
+  let gradRadius = baseScale * 20;
+  let grad = drawingContext.createRadialGradient(-gradRadius*0.1, -gradRadius*0.1, 10, 0, 0, gradRadius);
   grad.addColorStop(0, `rgba(255, 255, 255, 0.4)`); 
   grad.addColorStop(0.6, `rgba(${currentMainColor.levels[0]},${currentMainColor.levels[1]},${currentMainColor.levels[2]}, 0)`); 
   grad.addColorStop(1, `rgba(${currentDarkColor.levels[0]},${currentDarkColor.levels[1]},${currentDarkColor.levels[2]}, 0.8)`); 
@@ -236,15 +278,10 @@ function draw() {
   drawHeartShape();
   pop();
 
-  // --- 【高光部分已被彻底删除】 ---
-
-  pop(); // 结束缩放
+  pop(); 
 
   drawSmallHearts();
 
-  // ==========================================
-  // 声音
-  // ==========================================
   if (audioReady && isPinching) {
     if (millis() - lastBeatTime > 350) { 
       heartOsc.freq(120); 
@@ -316,8 +353,6 @@ function drawSmallHearts() {
     beginShape();
     for (let j = 0; j < n; j++) curveVertex(smX[j], smY[j]); 
     endShape(CLOSE);
-    
-    // --- 【小爱心的高光部分也已被彻底删除】 ---
 
     pop();
 
@@ -356,4 +391,9 @@ function mousePressed() {
       audioReady = true;
     }
   }
+}
+
+function touchStarted() {
+  mousePressed();
+  return false; 
 }
