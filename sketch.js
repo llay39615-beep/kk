@@ -1,5 +1,5 @@
 /* ==========================================
-   Minty Heart - 响应式适配版
+   Minty Heart - 响应式适配版 (最终完美版)
    ========================================== */
 
 let handPose;
@@ -47,7 +47,8 @@ let lastBeatTime = 0;
 
 function preload() {
   ml5.setBackend("webgl");
-  handPose = ml5.handPose({ flipped: true });
+  // 关键修改：读取本地 task 模型文件，不再请求国外服务器
+  handPose = ml5.handPose({ flipped: true, modelUrl: './hand_landmarker.task' });
 }
 
 function getHeartPoints(scale) {
@@ -88,15 +89,12 @@ function updateHeartPoints() {
   for (let i = 0; i < n; i++) { smX[i] = smPts[i].x; smY[i] = smPts[i].y; }
 }
 
-// 核心修改：根据横竖屏动态计算心形大小
 function updateSizes() {
   let minDim = min(width, height);
   
   if (height > width) {
-    // 【竖屏】缩小比例，保证左右不被切掉
     baseScale = width / 46; 
   } else {
-    // 【横屏】保持较宽视野
     baseScale = height / 28;
   }
   
@@ -153,6 +151,7 @@ async function initCamera() {
     
     handPose.detectStart(video, gotHands);
     isModelReady = true;
+    console.log("模型加载成功，手势已激活！");
   } catch (err) { 
     console.error("Init Failed:", err); 
   }
@@ -197,10 +196,13 @@ function draw() {
   drawStars();
   drawBgHearts(); 
 
-  if (!isModelReady) return;
-
+  // ==========================================
+  // 核心修改点：把控制逻辑和渲染逻辑完全解耦
+  // ==========================================
   isPinching = false;
-  if (hands.length > 0) {
+  
+  // 只有当模型准备好了，才去检测手势
+  if (isModelReady && hands.length > 0) {
     let kp = hands[0].keypoints;
     if (kp[4] && kp[8] && isFinite(kp[4].x) && isFinite(kp[8].x)) {
       let d = dist(kp[4].x, kp[4].y, kp[8].x, kp[8].y);
@@ -221,6 +223,7 @@ function draw() {
   }
   lastPinching = isPinching; 
 
+  // 物理引擎更新（不管模型有没有准备好，爱心一直在呼吸）
   let currentArea = calculateArea();
   let areaDiff = targetArea - currentArea; 
 
@@ -233,6 +236,7 @@ function draw() {
     vX[i] += cos(angleCenter) * pressureForce;
     vY[i] += sin(angleCenter) * pressureForce;
 
+    // 如果捏合了，才产生形变
     if (isPinching) {
       let bx = cx + baseX[i] + offX[i];
       let by = cy + baseY[i] + offY[i];
@@ -251,6 +255,7 @@ function draw() {
     offX[i] += vX[i]; offY[i] += vY[i];
   }
 
+  // 以下为绘制代码（永远不会被 return 阻断）
   let heartBeatScale = isPinching ? 1.0 : 1.0 + sin(frameCount * 0.05) * 0.03;
 
   push();
